@@ -14,19 +14,23 @@ const getMajors = async (req, res) => {
 const getAllSubjects = async (req, res) => {
     try {
         const [subjects] = await db.query(`
-            SELECT s.subject_id, s.subject_code, s.subject_name, ms.major_id
+            SELECT 
+                s.subject_id, 
+                s.subject_code, 
+                s.subject_name, 
+                GROUP_CONCAT(ms.major_id) as major_ids
             FROM subjects s
             JOIN major_subjects ms ON s.subject_id = ms.subject_id
+            GROUP BY s.subject_id, s.subject_code, s.subject_name
         `);
         
-        // ĐÃ VÁ LỖI: Trả về bao sân cả 'id' và 'subject_id', cả 'name' và 'subject_name'
-        // Để Frontend dùng biến nào map thẻ <option> cũng nhận được dữ liệu.
         const formatted = subjects.map(s => ({
-            id: s.subject_id,                     // Bổ sung cho React option value
+            id: s.subject_id,
             subject_id: s.subject_id,
-            name: `${s.subject_code} - ${s.subject_name}`, // Bổ sung cho React option label
+            name: `${s.subject_code} - ${s.subject_name}`,
             subject_name: `${s.subject_code} - ${s.subject_name}`,
-            major_id: s.major_id
+            // Phép thuật tái tạo mảng: Chuyển "1,2,3" thành [1, 2, 3]
+            major_ids: s.major_ids ? s.major_ids.split(',').map(Number) : []
         }));
         
         res.json(formatted);
