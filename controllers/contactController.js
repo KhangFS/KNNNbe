@@ -29,8 +29,8 @@ const submitContactForm = async (req, res) => {
         // Lưu ý: Hàm này chạy ngầm (async/catch) để không làm chậm thời gian phản hồi cho người dùng
         if (DISCORD_WEBHOOK_URL !== 'YOUR_DISCORD_WEBHOOK_URL_HERE') {
             const discordPayload = {
-                username: "Knowledge Hub K18", // Tên hiển thị của Bot
-                avatar_url: "https://robohash.org/admin.png", // Avatar của Bot
+                username: "Knowledge Hub Admin", // Tên hiển thị của Bot
+                avatar_url: "https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/Logo_UIT_updated.svg/500px-Logo_UIT_updated.svg.png", // Avatar của Bot
                 embeds: [{
                     title: `📩 Phản hồi mới: ${subject}`,
                     color: 0x0d9488, // Màu Teal đồng bộ với UI Frontend của bạn
