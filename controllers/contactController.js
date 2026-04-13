@@ -30,7 +30,7 @@ const submitContactForm = async (req, res) => {
         if (DISCORD_WEBHOOK_URL !== 'YOUR_DISCORD_WEBHOOK_URL_HERE') {
             const discordPayload = {
                 username: "Knowledge Hub Admin", // Tên hiển thị của Bot
-                avatar_url: "https://robohash.org/admin.pnghttps://upload.wikimedia.org/wikipedia/commons/thumb/0/00/Logo_UIT_updated.svg/500px-Logo_UIT_updated.svg.png", // Avatar của Bot
+                avatar_url: "https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/Logo_UIT_updated.svg/500px-Logo_UIT_updated.svg.png", // Avatar của Bot
                 embeds: [{
                     title: `📩 Phản hồi mới: ${subject}`,
                     color: 0x0d9488, // Màu Teal đồng bộ với UI Frontend của bạn
