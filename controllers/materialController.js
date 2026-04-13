@@ -2,7 +2,7 @@ const db = require('../database');
 
 const getMaterials = async (req, res) => {
     try {
-        // NÂNG CẤP: Lấy thông tin đầy đủ kèm JOIN tên Ngành/Môn
+        // Lấy thông tin đầy đủ kèm JOIN tên Ngành/Môn
         const [materials] = await db.query(`
             SELECT 
                 m.id, m.user_id, m.title, m.description, 
@@ -45,7 +45,7 @@ const getRelatedMaterials = async (req, res) => {
 
         const subjectId = currentDoc[0].subject_id;
 
-        // ĐÃ VÁ LỖI: Thêm JOIN vào đây để phần "Tài liệu liên quan" hiện tên thay vì ID
+        // Thêm JOIN vào đây để phần "Tài liệu liên quan" hiện tên thay vì ID
         const [related] = await db.query(`
             SELECT 
                 m.id, m.title, m.drive_link AS drive_url, m.created_at,
@@ -95,8 +95,7 @@ const uploadMaterial = async (req, res) => {
 
         const newId = result.insertId;
 
-        // BƯỚC 2 (CHUYÊN GIA): Sau khi chèn, truy vấn ngược lại kèm JOIN để lấy đầy đủ tên môn học
-        // Điều này đảm bảo Frontend nhận được object xịn xò để hiển thị ngay lập tức
+        // Bước 2: Sau khi chèn, truy vấn ngược lại kèm JOIN để lấy đầy đủ tên môn học
         const [newDocs] = await db.query(`
             SELECT 
                 m.*, maj.major_name, sub.subject_name, m.drive_link AS drive_url
@@ -121,4 +120,45 @@ const uploadMaterial = async (req, res) => {
     }
 };
 
-module.exports = { getMaterials, getRelatedMaterials, uploadMaterial };
+// ==========================================
+// ĐÃ THÊM: Controller xử lý Xóa tài liệu an toàn
+// ==========================================
+const deleteMaterial = async (req, res) => {
+    try {
+        const materialId = parseInt(req.params.id);
+        const userId = req.session?.userId;
+
+        // LỚP KHIÊN 1 (Authentication): Phải có Session
+        if (!userId) {
+            return res.status(401).json({ error: 'Vui lòng đăng nhập để thực hiện thao tác này' });
+        }
+
+        if (isNaN(materialId)) {
+            return res.status(400).json({ error: 'ID tài liệu không hợp lệ' });
+        }
+
+        // LỚP KHIÊN 2 (Authorization): Kiểm tra xem ai là chủ của tài liệu này
+        const [checkOwner] = await db.query('SELECT user_id FROM materials WHERE id = ?', [materialId]);
+        
+        if (checkOwner.length === 0) {
+            return res.status(404).json({ error: 'Không tìm thấy tài liệu trên hệ thống' });
+        }
+
+        // Nếu ID người đang đăng nhập KHÔNG KHỚP với ID tác giả bài viết -> Phản đòn
+        if (checkOwner[0].user_id !== userId) {
+            return res.status(403).json({ error: 'Hành vi bị từ chối: Bạn không có quyền xóa tài liệu của người khác' });
+        }
+
+        // Sau khi qua 2 lớp khiên, thực thi trảm (Xóa an toàn)
+        await db.query('DELETE FROM materials WHERE id = ?', [materialId]);
+
+        res.status(200).json({ message: 'Tài liệu đã được xóa thành công' });
+
+    } catch (error) {
+        console.error('🔥 LỖI XÓA MATERIAL:', error);
+        res.status(500).json({ error: 'Lỗi hệ thống khi xóa tài liệu' });
+    }
+};
+
+// ĐÃ THÊM: Export hàm deleteMaterial ra ngoài
+module.exports = { getMaterials, getRelatedMaterials, uploadMaterial, deleteMaterial };
