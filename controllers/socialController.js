@@ -7,14 +7,21 @@ const createPost = async (req, res) => {
 
         if (!content) return res.status(400).json({ error: 'Nội dung bài viết không được để trống' });
 
-        // ĐÃ SỬA: Chuyển sang cú pháp Async của MySQL
+        // Bước 1: Insert bài viết mới
         const [result] = await db.query('INSERT INTO posts (user_id, content) VALUES (?, ?)', [userId, content]);
 
-        const [users] = await db.query('SELECT username FROM users WHERE user_id = ?', [userId]);
+        // ĐÃ VÁ LỖI HIDDEN BUG: Lấy cả username VÀ major_name để trả về Frontend cho tính năng Optimistic UI
+        const [userInfo] = await db.query(`
+            SELECT u.username, m.major_name 
+            FROM users u
+            LEFT JOIN majors m ON u.major_id = m.major_id
+            WHERE u.user_id = ?
+        `, [userId]);
 
         res.status(201).json({ 
-            id: result.insertId, // Cú pháp lấy ID của MySQL
-            author: users[0]?.username,
+            id: result.insertId,
+            author: userInfo[0]?.username,
+            major_name: userInfo[0]?.major_name, // Frontend sẽ dùng cái này để đắp lên chữ "Vừa xong" ngay lập tức
             content: content, 
             likes_count: 0,
             comments_count: 0,
@@ -30,18 +37,20 @@ const getPosts = async (req, res) => {
     try {
         const userId = req.session?.userId || 0;
         
-        // Cú pháp SQL tuyệt vời của bạn được giữ nguyên
+        // ĐÃ SỬA: Bổ sung JOIN bảng majors để móc được tên ngành học (major_name)
         const [posts] = await db.query(`
             SELECT 
                 p.post_id AS id, 
                 p.content,
                 p.created_at,
                 u.username AS author,
+                m.major_name, 
                 (SELECT COUNT(*) FROM likes WHERE post_id = p.post_id) AS likes_count,
                 (SELECT COUNT(*) FROM comments WHERE post_id = p.post_id) AS comments_count,
                 EXISTS(SELECT 1 FROM likes WHERE post_id = p.post_id AND user_id = ?) AS is_liked_by_me
             FROM posts p
             LEFT JOIN users u ON p.user_id = u.user_id
+            LEFT JOIN majors m ON u.major_id = m.major_id 
             ORDER BY p.post_id DESC
         `, [userId]);
         
@@ -62,11 +71,9 @@ const toggleLike = async (req, res) => {
         const [existingLike] = await db.query('SELECT * FROM likes WHERE user_id = ? AND post_id = ?', [userId, post_id]);
 
         if (existingLike.length > 0) {
-            // Đã like -> Xóa
             await db.query('DELETE FROM likes WHERE user_id = ? AND post_id = ?', [userId, post_id]);
             return res.json({ message: 'Post unliked', liked: false });
         } else {
-            // Chưa like -> Thêm
             await db.query('INSERT INTO likes (user_id, post_id) VALUES (?, ?)', [userId, post_id]);
             return res.json({ message: 'Post liked', liked: true });
         }
@@ -114,7 +121,6 @@ const getComments = async (req, res) => {
 
 const getStats = async (req, res) => {
     try {
-        // ĐÃ NÂNG CẤP: Dùng Promise.all để bắn 4 câu lệnh này xuống Railway cùng một lúc (chạy song song)
         const [
             [[{ count: members }]], 
             [[{ count: docs }]], 
@@ -127,7 +133,6 @@ const getStats = async (req, res) => {
             db.query('SELECT COUNT(*) AS count FROM comments')
         ]);
         
-        // Trả ra nguyên dạng tên biến mà Frontend của bạn đang chờ
         res.json({ members, docs, postsToday: posts, totalComments: comments });
     } catch (error) {
         console.error("Lỗi getStats:", error);
